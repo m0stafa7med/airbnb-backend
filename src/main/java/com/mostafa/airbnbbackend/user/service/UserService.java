@@ -22,6 +22,7 @@ import java.util.UUID;
 public class UserService {
 
     private static final String UPDATED_AT_KEY = "updated_at";
+    private static final String UPDATED_AT_NAMESPACED_KEY = "https://www.mostafa.com/updated_at";
     private final UserRepository userRepository;
     private final UserMapper userMapper;
 
@@ -43,21 +44,32 @@ public class UserService {
         User user = SecurityUtils.mapJwtToUser(jwt);
         Optional<User> existingUser = userRepository.findOneByEmail(user.getEmail());
         if (existingUser.isPresent()) {
-            if (claims.get(UPDATED_AT_KEY) != null) {
+            Object updatedAtClaim = claims.getOrDefault(UPDATED_AT_KEY, claims.get(UPDATED_AT_NAMESPACED_KEY));
+            if (updatedAtClaim != null) {
                 Instant lastModifiedDate = existingUser.orElseThrow().getLastModifiedDate();
-                Instant idpModifiedDate;
-                if (claims.get(UPDATED_AT_KEY) instanceof Instant instant) {
-                    idpModifiedDate = instant;
-                } else {
-                    idpModifiedDate = Instant.ofEpochSecond(((Number) claims.get(UPDATED_AT_KEY)).longValue());
-                }
-                if (idpModifiedDate.isAfter(lastModifiedDate) || forceResync) {
+                Instant idpModifiedDate = parseUpdatedAt(updatedAtClaim);
+                if (idpModifiedDate != null && (idpModifiedDate.isAfter(lastModifiedDate) || forceResync)) {
                     updateUser(user);
                 }
+            } else if (forceResync) {
+                updateUser(user);
             }
         } else {
             userRepository.saveAndFlush(user);
         }
+    }
+
+    private Instant parseUpdatedAt(Object value) {
+        if (value instanceof Instant instant) return instant;
+        if (value instanceof Number number) return Instant.ofEpochSecond(number.longValue());
+        if (value instanceof String s) {
+            try {
+                return Instant.parse(s);
+            } catch (Exception ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private void updateUser(User user) {

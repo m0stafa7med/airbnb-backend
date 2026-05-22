@@ -22,31 +22,41 @@ public class SecurityUtils {
     public static final String ROLE_TENANT = "ROLE_TENANT";
     public static final String ROLE_LANDLORD = "ROLE_LANDLORD";
 
-    public static final String CLAIMS_NAMESPACE = "https://www.mostafa.com/roles";
+    public static final String CLAIMS_NAMESPACE_PREFIX = "https://www.mostafa.com/";
+    public static final String CLAIMS_NAMESPACE = CLAIMS_NAMESPACE_PREFIX + "roles";
+
+    private static final String CLAIM_EMAIL = CLAIMS_NAMESPACE_PREFIX + "email";
+    private static final String CLAIM_GIVEN_NAME = CLAIMS_NAMESPACE_PREFIX + "given_name";
+    private static final String CLAIM_FAMILY_NAME = CLAIMS_NAMESPACE_PREFIX + "family_name";
+    private static final String CLAIM_NICKNAME = CLAIMS_NAMESPACE_PREFIX + "nickname";
+    private static final String CLAIM_PICTURE = CLAIMS_NAMESPACE_PREFIX + "picture";
+    private static final String CLAIM_UPDATED_AT = CLAIMS_NAMESPACE_PREFIX + "updated_at";
+
+    private static String pickClaim(Map<String, Object> claims, String... keys) {
+        for (String key : keys) {
+            Object value = claims.get(key);
+            if (value instanceof String s && !s.isBlank()) return s;
+        }
+        return null;
+    }
 
     public static User mapJwtToUser(Jwt jwt) {
         Map<String, Object> claims = jwt.getClaims();
         User user = new User();
 
-        if (claims.get("given_name") != null) {
-            user.setFirstName((String) claims.get("given_name"));
-        } else if (claims.get("nickname") != null) {
-            user.setFirstName((String) claims.get("nickname"));
-        }
+        // Profile claims may live under the standard OIDC name (ID tokens) OR
+        // under our Auth0 Action's namespaced key (what the access token now carries).
+        String firstName = pickClaim(claims, "given_name", CLAIM_GIVEN_NAME, "nickname", CLAIM_NICKNAME);
+        if (firstName != null) user.setFirstName(firstName);
 
-        if (claims.get("family_name") != null) {
-            user.setLastName((String) claims.get("family_name"));
-        }
+        String lastName = pickClaim(claims, "family_name", CLAIM_FAMILY_NAME);
+        if (lastName != null) user.setLastName(lastName);
 
-        if (claims.get("email") != null) {
-            user.setEmail((String) claims.get("email"));
-        } else {
-            user.setEmail(jwt.getSubject());
-        }
+        String email = pickClaim(claims, "email", CLAIM_EMAIL);
+        user.setEmail(email != null ? email : jwt.getSubject());
 
-        if (claims.get("picture") != null) {
-            user.setImageUrl((String) claims.get("picture"));
-        }
+        String picture = pickClaim(claims, "picture", CLAIM_PICTURE);
+        if (picture != null) user.setImageUrl(picture);
 
         if (claims.get(CLAIMS_NAMESPACE) != null) {
             @SuppressWarnings("unchecked")
