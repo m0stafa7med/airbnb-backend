@@ -1,5 +1,11 @@
 server:
   forward-headers-strategy: framework
+  # Give multipart uploads plenty of room and time
+  tomcat:
+    max-swallow-size: -1            # don't truncate request bodies on error
+    max-http-form-post-size: -1     # no cap (Spring multipart limits still apply)
+    connection-timeout: 120s
+    keep-alive-timeout: 120s
 
 logging:
   level:
