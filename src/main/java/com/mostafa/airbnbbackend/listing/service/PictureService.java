@@ -8,7 +8,10 @@ import com.mostafa.airbnbbackend.listing.mapper.ListingPictureMapper;
 import com.mostafa.airbnbbackend.listing.repository.ListingPictureRepository;
 import org.springframework.stereotype.Service;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class PictureService {
@@ -19,6 +22,11 @@ public class PictureService {
     public PictureService(ListingPictureRepository listingPictureRepository, ListingPictureMapper listingPictureMapper) {
         this.listingPictureRepository = listingPictureRepository;
         this.listingPictureMapper = listingPictureMapper;
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<ListingPictureRepository.PictureContent> getContent(Long pictureId) {
+        return listingPictureRepository.findContentById(pictureId);
     }
 
     public List<PictureDTO> saveAll(List<PictureDTO> pictures, Listing listing) {

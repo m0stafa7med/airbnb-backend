@@ -114,7 +114,7 @@ public class LandlordController {
 
     private PictureDTO readPartAsPicture(Part part) throws IOException {
         try (InputStream in = part.getInputStream()) {
-            return new PictureDTO(in.readAllBytes(), part.getContentType(), false);
+            return new PictureDTO(in.readAllBytes(), part.getContentType(), false, null);
         }
     }
 

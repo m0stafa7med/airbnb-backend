@@ -26,8 +26,11 @@ public interface ListingPictureMapper {
 
     List<PictureDTO> listingPictureToPictureDTO(List<ListingPicture> listingPictures);
 
-    @Mapping(target = "isCover", source = "cover")
-    PictureDTO convertToPictureDTO(ListingPicture listingPicture);
+    default PictureDTO convertToPictureDTO(ListingPicture listingPicture) {
+        if (listingPicture == null) return null;
+        return new PictureDTO(null, listingPicture.getFileContentType(), listingPicture.isCover(),
+                PictureDTO.URL_PREFIX + listingPicture.getId());
+    }
 
     @Named("extract-cover")
     default PictureDTO extractCover(Set<ListingPicture> pictures) {
