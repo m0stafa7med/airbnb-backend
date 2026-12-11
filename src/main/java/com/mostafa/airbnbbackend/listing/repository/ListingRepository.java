@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,7 +34,11 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
 
     Optional<Listing> findOneByPublicIdAndLandlordPublicId(UUID listingPublicId, UUID landlordPublicId);
 
-    Page<Listing> findAllByLocationAndBathroomsAndBedroomsAndGuestsAndBeds(
-            Pageable pageable, String location, int bathrooms, int bedrooms, int guests, int beds
-    );
+    @Query(value = "SELECT listing FROM Listing listing WHERE listing.location = :location" +
+            " AND listing.bathrooms = :bathrooms AND listing.bedrooms = :bedrooms" +
+            " AND listing.guests = :guests AND listing.beds = :beds" +
+            " AND NOT EXISTS (SELECT booking FROM Booking booking WHERE booking.fkListing = listing.publicId" +
+            " AND NOT (booking.endDate <= :startDate OR booking.startDate >= :endDate))")
+    Page<Listing> searchAvailable(Pageable pageable, String location, int bathrooms, int bedrooms,
+                                  int guests, int beds, OffsetDateTime startDate, OffsetDateTime endDate);
 }

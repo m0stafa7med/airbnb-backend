@@ -15,7 +15,7 @@ public interface ListingPictureMapper {
 
 
 
-    Set<ListingPicture> pictureDTOsToListingPictures(List<PictureDTO> pictureDTOs);
+    List<ListingPicture> pictureDTOsToListingPictures(List<PictureDTO> pictureDTOs);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "listing", ignore = true)
@@ -31,7 +31,12 @@ public interface ListingPictureMapper {
 
     @Named("extract-cover")
     default PictureDTO extractCover(Set<ListingPicture> pictures) {
-        return pictures.stream().findFirst().map(this::convertToPictureDTO).orElseThrow();
+        return pictures.stream()
+                .filter(ListingPicture::isCover)
+                .findFirst()
+                .or(() -> pictures.stream().findFirst())
+                .map(this::convertToPictureDTO)
+                .orElseThrow();
     }
 
 }

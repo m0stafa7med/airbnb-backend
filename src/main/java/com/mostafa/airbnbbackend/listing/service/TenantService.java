@@ -1,11 +1,11 @@
 package com.mostafa.airbnbbackend.listing.service;
 
 
-import com.mostafa.airbnbbackend.booking.service.BookingService;
 import com.mostafa.airbnbbackend.listing.dto.DisplayCardListingDTO;
 import com.mostafa.airbnbbackend.listing.dto.DisplayListingDTO;
 import com.mostafa.airbnbbackend.listing.dto.SearchDTO;
 import com.mostafa.airbnbbackend.listing.dto.sub.LandlordListingDTO;
+import com.mostafa.airbnbbackend.listing.dto.sub.PictureDTO;
 import com.mostafa.airbnbbackend.listing.entity.Listing;
 import com.mostafa.airbnbbackend.listing.enums.BookingCategory;
 import com.mostafa.airbnbbackend.listing.mapper.ListingMapper;
@@ -14,11 +14,11 @@ import com.mostafa.airbnbbackend.shared.dto.State;
 import com.mostafa.airbnbbackend.user.dto.ReadUserDTO;
 import com.mostafa.airbnbbackend.user.service.UserService;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,14 +29,12 @@ public class TenantService {
     private final ListingRepository listingRepository;
     private final ListingMapper listingMapper;
     private final UserService userService;
-    private final BookingService bookingService;
 
 
-    public TenantService(ListingRepository listingRepository, ListingMapper listingMapper, UserService userService, BookingService bookingService) {
+    public TenantService(ListingRepository listingRepository, ListingMapper listingMapper, UserService userService) {
         this.listingRepository = listingRepository;
         this.listingMapper = listingMapper;
         this.userService = userService;
-        this.bookingService = bookingService;
     }
 
     public Page<DisplayCardListingDTO> getAllByCategory(Pageable pageable, BookingCategory category) {
@@ -60,6 +58,11 @@ public class TenantService {
         }
 
         DisplayListingDTO displayListingDTO = listingMapper.listingToDisplayListingDTO(listingByPublicIdOpt.get());
+        if (displayListingDTO.getPictures() != null) {
+            displayListingDTO.setPictures(displayListingDTO.getPictures().stream()
+                    .sorted(Comparator.comparing(PictureDTO::isCover).reversed())
+                    .toList());
+        }
 
         ReadUserDTO readUserDTO = userService.getByPublicId(listingByPublicIdOpt.get().getLandlordPublicId()).orElseThrow();
         LandlordListingDTO landlordListingDTO = new LandlordListingDTO(readUserDTO.firstName(), readUserDTO.imageUrl());
@@ -72,20 +75,17 @@ public class TenantService {
     @Transactional(readOnly = true)
     public Page<DisplayCardListingDTO> search(Pageable pageable, SearchDTO newSearch) {
 
-        Page<Listing> allMatchedListings = listingRepository.findAllByLocationAndBathroomsAndBedroomsAndGuestsAndBeds(pageable, newSearch.location(),
+        // Booked listings are excluded inside the query, so the page and its
+        // total count only ever contain listings that are free for these dates.
+        Page<Listing> availableListings = listingRepository.searchAvailable(pageable,
+                newSearch.location(),
                 newSearch.infos().baths().value(),
                 newSearch.infos().bedrooms().value(),
                 newSearch.infos().guests().value(),
-                newSearch.infos().beds().value());
+                newSearch.infos().beds().value(),
+                newSearch.dates().startDate(),
+                newSearch.dates().endDate());
 
-        List<UUID> listingUUIDs = allMatchedListings.stream().map(Listing::getPublicId).toList();
-
-        List<UUID> bookingUUIDs = bookingService.getBookingMatchByListingIdsAndBookedDate(listingUUIDs, newSearch.dates());
-
-        List<DisplayCardListingDTO> listingsNotBooked = allMatchedListings.stream().filter(listing -> !bookingUUIDs.contains(listing.getPublicId()))
-                .map(listingMapper::listingToDisplayCardListingDTO)
-                .toList();
-
-        return new PageImpl<>(listingsNotBooked, pageable, listingsNotBooked.size());
+        return availableListings.map(listingMapper::listingToDisplayCardListingDTO);
     }
 }

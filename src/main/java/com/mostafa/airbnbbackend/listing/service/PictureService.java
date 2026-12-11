@@ -9,7 +9,6 @@ import com.mostafa.airbnbbackend.listing.repository.ListingPictureRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Set;
 
 @Service
 public class PictureService {
@@ -23,7 +22,8 @@ public class PictureService {
     }
 
     public List<PictureDTO> saveAll(List<PictureDTO> pictures, Listing listing) {
-        Set<ListingPicture> listingPictures = listingPictureMapper.pictureDTOsToListingPictures(pictures);
+        // Keep the upload order: the first picture the landlord picked is the cover.
+        List<ListingPicture> listingPictures = listingPictureMapper.pictureDTOsToListingPictures(pictures);
 
         boolean isFirst = true;
 
@@ -34,6 +34,6 @@ public class PictureService {
         }
 
         listingPictureRepository.saveAll(listingPictures);
-        return listingPictureMapper.listingPictureToPictureDTO(listingPictures.stream().toList());
+        return listingPictureMapper.listingPictureToPictureDTO(listingPictures);
     }
 }

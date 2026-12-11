@@ -18,6 +18,7 @@ import com.mostafa.airbnbbackend.user.service.UserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
@@ -41,6 +42,13 @@ public class BookingService {
 
     @Transactional
     public State<Void, String> create(NewBookingDTO newBookingDTO) {
+        if (!newBookingDTO.endDate().isAfter(newBookingDTO.startDate())) {
+            return State.<Void, String>builder().forError("End date must be after start date");
+        }
+        if (newBookingDTO.startDate().toLocalDate().isBefore(LocalDate.now(newBookingDTO.startDate().getOffset()))) {
+            return State.<Void, String>builder().forError("Start date cannot be in the past");
+        }
+
         Booking booking = bookingMapper.newBookingToBooking(newBookingDTO);
 
         Optional<ListingCreateBookingDTO> listingOpt = landlordService.getByListingPublicId(newBookingDTO.listingPublicId());
@@ -135,10 +143,5 @@ public class BookingService {
         List<UUID> allPropertyPublicIds = allProperties.stream().map(DisplayCardListingDTO::publicId).toList();
         List<Booking> allBookings = bookingRepository.findAllByFkListingIn(allPropertyPublicIds);
         return mapBookingToBookedListing(allBookings, allProperties);
-    }
-
-    public List<UUID> getBookingMatchByListingIdsAndBookedDate(List<UUID> listingsId, BookedDateDTO bookedDateDTO) {
-        return bookingRepository.findAllMatchWithDate(listingsId, bookedDateDTO.startDate(), bookedDateDTO.endDate())
-                .stream().map(Booking::getFkListing).toList();
     }
 }
