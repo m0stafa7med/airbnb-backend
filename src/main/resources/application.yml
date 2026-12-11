@@ -46,3 +46,14 @@ auth0:
   client-secret: ${AUTH0_CLIENT_SECRET}
   domain: ${AUTH0_ISSUER}
   role-landlord-id: ${AUTH0_ROLE_LANDLORD_ID}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    prometheus:
+      enabled: true
+    health:
+      show-details: never
